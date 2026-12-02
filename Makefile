@@ -4,7 +4,7 @@ SANFLAGS ?= -fsanitize=address,undefined -fno-omit-frame-pointer
 
 BUILD := build
 
-.PHONY: all test demo san clean
+.PHONY: all test demo san app app-san clean
 
 all: test
 
@@ -24,6 +24,21 @@ $(BUILD)/member1_demo: member1/member1_demo.cpp member1/member1_snippet.cpp
 $(BUILD)/member1_demo_san: member1/member1_demo.cpp member1/member1_snippet.cpp
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) $(SANFLAGS) $< -o $@
+
+# The merged single submission file (integration build, stubs included).
+$(BUILD)/ContactManager: ContactManager_GX.cpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(BUILD)/ContactManager_san: ContactManager_GX.cpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXFLAGS) $(SANFLAGS) $< -o $@
+
+app: $(BUILD)/ContactManager
+	./$(BUILD)/ContactManager
+
+app-san: $(BUILD)/ContactManager_san
+	printf '0\n' | ./$(BUILD)/ContactManager_san
 
 # Unit tests, normal build.
 test: $(BUILD)/test_member1

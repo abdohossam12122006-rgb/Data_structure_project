@@ -8,9 +8,10 @@ indexes over the same nodes.
 - Submission: `ID1_ID2_ID3_ID4.zip` = one `.cpp` + report
 - Compile flags: `g++ -std=c++17 -Wall -Wextra -g` → zero errors, zero warnings
 
-## Repository layout (Member 1's work)
+## Repository layout
 
 ```
+ContactManager_GX.cpp     <- THE submission file (merged, ready for the team)
 member1/
   member1_snippet.cpp     <- the code to paste into the merged .cpp
   member1_demo.cpp        <- demo program for screenshots / walkthrough
@@ -23,17 +24,42 @@ Makefile                  <- make test | make san | make demo | make all
 Quick start:
 
 ```bash
-make test   # unit tests (plain build, zero warnings)
-make san    # same tests + demo under AddressSanitizer / UBSan / LeakSanitizer
-make demo   # prints sample A-Z list + recently viewed output
+make app     # build + run the merged ContactManager_GX.cpp
+make app-san # same file under AddressSanitizer / UBSan / LeakSanitizer
+make test    # Member 1 unit tests (zero warnings)
+make san     # Member 1 tests + demo under ASan / UBSan / LeakSanitizer
+make demo    # prints sample A-Z list + recently viewed output
 ```
+
+## Where each member writes
+
+Everything is merged into `ContactManager_GX.cpp`, split into 8 marked sections:
+
+| Section | Contents | Owner | State |
+|---|---|---|---|
+| 1 | `Contact_GX` + shared helpers | Member 1 | done |
+| 2 | `DoublyLinkedList_GX` | Member 1 | done |
+| 3 | `RecentlyViewed_GX` (bonus) | Member 1 | done |
+| 4 | `HashTable_GX` | Member 2 | stub + TODOs |
+| 5 | `BST_GX` | Member 2 | stub + TODOs |
+| 6 | `Trie_GX` (bonus) | Member 4 | stub + TODOs |
+| 7 | `ContactManager_GX` | Member 3 | stub + TODOs |
+| 8 | `main()` + menu | Member 4 | placeholder + TODOs |
+
+Each unfinished section has a `#define GX_STUB_... 1` line. **Delete that line
+when your section is done** — while any is defined the program prints an
+"INTEGRATION BUILD" banner at startup, so nobody can submit a half-finished file
+by accident. `grep -n "GX_STUB_" ContactManager_GX.cpp` shows what is left.
+The stubs compile and run today (zero warnings), so the team can build and test
+in parallel.
 
 ## Team status (task tracking)
 
 | Owner | Deliverable | Status |
 |---|---|---|
 | **Member 1** | `Contact_GX`, `DoublyLinkedList_GX`, ownership, warnings, report (§2, §3, §4 of the report), integration | ✅ **done** — code, tests, demo, report section, integration guide |
-| Member 1 | Final merged single `.cpp` + `ID1_ID2_ID3_ID4.zip` | ⏳ waiting on Members 2–4 snippets (see `member1/INTEGRATION.md`) |
+| Member 1 | Merged single `.cpp` (sections 1–3 done, 4–8 stubbed for the team) | ✅ **done** in `ContactManager_GX.cpp` |
+| Member 1 | `ID1_ID2_ID3_ID4.zip` packaging | ⏳ after sections 4–8 are finished |
 | Member 2 | `HashTable_GX`, `BST_GX` | ⏳ not started in this repo |
 | Member 3 | `ContactManager_GX`, save/load, undo | ⏳ not started in this repo |
 | Member 4 | `Trie_GX`, menu in `main()` | ⏳ not started in this repo |

@@ -1,5 +1,11 @@
 # Member 1 — Integration Guide (Integration Lead)
 
+> **Status: the merge is done.** The merged submission file is
+> `ContactManager_GX.cpp` in the repo root, with sections 1–3 finished and
+> sections 4–8 present as compiling stubs with TODOs for Members 2, 3 and 4.
+> The team now edits that one file; the "Merging order" section below is kept
+> for the record / in case a snippet has to be re-merged from scratch.
+
 This folder is Member 1's deliverable. Everything the submission needs is inside
 `member1_snippet.cpp`, between the markers:
 
