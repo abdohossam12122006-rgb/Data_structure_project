@@ -14,8 +14,8 @@
 //    1. Contact_GX + shared helpers ......... Member 1   DONE
 //    2. DoublyLinkedList_GX ................. Member 1   DONE
 //    3. RecentlyViewed_GX (bonus) ........... Member 1   DONE
-//    4. HashTable_GX ........................ Member 2   << STUB >>
-//    5. BST_GX .............................. Member 2   << STUB >>
+//    4. HashTable_GX ........................ Member 2   DONE
+//    5. BST_GX .............................. Member 2   DONE
 //    6. Trie_GX (bonus) ..................... Member 4   << STUB >>
 //    7. ContactManager_GX ................... Member 3   << STUB >>
 //    8. main() + menu ....................... Member 4   << PLACEHOLDER >>
@@ -434,7 +434,8 @@ void RecentlyViewed_GX::clear() {
 //  SECTION 4 of 8  -  HashTable_GX                                   (Member 2)
 // ----------------------------------------------------------------------------
 //  Exact lookup by phone number. Wraps std::unordered_map<std::string,
-//  Contact_GX*> and stores NON-OWNING pointers.
+//  Contact_GX*> and stores NON-OWNING pointers: erasing an entry here removes
+//  the *index entry* only, never the contact itself (the list owns it).
 //
 //  Complexity (document in the report):
 //      insert / find / erase : O(1) average, O(n) worst case (hash collisions)
@@ -446,86 +447,281 @@ void RecentlyViewed_GX::clear() {
 //      int          size() const;  bool empty() const;  void clear();
 // ============================================================================
 
-#define GX_STUB_M2_HASH 1  // TODO(Member 2): delete this line when the hash table is real
-
 class HashTable_GX {
 public:
+    HashTable_GX() {}
+
+    // Copying an index would duplicate the bookkeeping, not the contacts, and
+    // invites double-erase bugs. Keep exactly one hash table per manager.
+    HashTable_GX(const HashTable_GX&) = delete;
+    HashTable_GX& operator=(const HashTable_GX&) = delete;
+
+    // Returns false when c is null, has an empty phone, or the phone is
+    // already used -> the manager turns that into "duplicate phone" and
+    // refuses the add. Duplicate phones are the only unique key in the project.
     bool insert(Contact_GX* c) {
-        (void)c;
-        return false;  // TODO(Member 2)
+        if (c == nullptr || c->phone.empty()) return false;
+        const std::pair<Table_GX::iterator, bool> result =
+            table_.insert(std::make_pair(c->phone, c));
+        return result.second;  // false when the key already existed
     }
 
+    // Exact match on the phone number (the phone is already the unique key, so
+    // no case folding is needed here). nullptr when not found.
     Contact_GX* find(const std::string& phone) const {
-        (void)phone;
-        return nullptr;  // TODO(Member 2)
+        const Table_GX::const_iterator it = table_.find(phone);
+        if (it == table_.end()) return nullptr;
+        return it->second;
     }
 
+    // Removes the index entry only. True when something was erased.
     bool erase(const std::string& phone) {
-        (void)phone;
-        return false;  // TODO(Member 2)
+        return table_.erase(phone) > 0;
     }
 
-    int size() const { return 0; }  // TODO(Member 2)
-    bool empty() const { return true; }
-    void clear() {}
+    // Number of indexed contacts (always equals list.size() when in sync).
+    int size() const { return static_cast<int>(table_.size()); }
+    bool empty() const { return table_.empty(); }
+
+    // Drops every index entry. The contacts stay alive: the list owns them.
+    void clear() { table_.clear(); }
 
 private:
-    // TODO(Member 2): std::unordered_map<std::string, Contact_GX*> table_;
-    //                 (must never be the owner of a contact)
+    typedef std::unordered_map<std::string, Contact_GX*> Table_GX;
+    Table_GX table_;   // phone -> non-owning Contact_GX*
 };
 
 // ============================================================================
 //  SECTION 5 of 8  -  BST_GX                                         (Member 2)
 // ----------------------------------------------------------------------------
-//  Keyed by the LOWER-CASED name. One BST node holds a std::vector<Contact_GX*>
-//  so several contacts can share the same name (different phones).
+//  Binary search tree keyed by the LOWER-CASED name. A node holds a
+//  std::vector<Contact_GX*> so several contacts can share one name (they are
+//  kept ordered by phone, matching the list's tie-break rule).
 //
-//  Complexity (document in the report):
+//  Complexity (document in the report, be honest about the worst case):
 //      insert / findByName / remove : O(log n) average,
-//                                     O(n) worst case (sorted input -> a chain)
+//                                     O(n) worst case when the data arrives
+//                                     sorted and the tree degenerates into a
+//                                     chain (a self-balancing tree would fix
+//                                     this, but the brief asks for a plain BST)
+//
+//  Ownership: the tree frees its own nodes only, in a POST-ORDER destructor.
+//  It never deletes a Contact_GX - the list does.
 //
 //  Contract (do not change the signatures silently):
 //      void  insert(Contact_GX* c);
 //      std::vector<Contact_GX*> findByName(const std::string& name) const;
-//      bool  remove(Contact_GX* c);      // all three delete cases must work
+//      bool  remove(Contact_GX* c);      // all three delete cases
 //      int   size() const;               // number of BST nodes, not contacts
+//      int   contactCount() const;       // number of contacts stored
 //      void  clear();                    // frees BST nodes ONLY
-//      ~BST_GX()                         // post-order free, never touches contacts
+//      ~BST_GX()                         // post-order free
 // ============================================================================
-
-#define GX_STUB_M2_BST 1  // TODO(Member 2): delete this line when the BST is real
 
 class BST_GX {
 public:
-    BST_GX() {}
-    ~BST_GX() {}
+    BST_GX() : root_(nullptr), nodes_(0), contacts_(0) {}
+    ~BST_GX() { clear(); }
 
     // Copying would give two trees the same nodes -> double delete.
     BST_GX(const BST_GX&) = delete;
     BST_GX& operator=(const BST_GX&) = delete;
 
-    void insert(Contact_GX* c) { (void)c; /* TODO(Member 2) */ }
+    // ------------------------------------------------------------- insert --
+    // O(log n) average. Walks down comparing the LOWER-CASED name; when the
+    // key already exists the contact is appended to that node's vector
+    // (duplicate names are allowed) in phone order. A new node is created only
+    // when the key is new, and it is linked in leaf position.
+    void insert(Contact_GX* c) {
+        if (c == nullptr) return;
+        const std::string key = toLower_GX(c->name);
+        if (key.empty()) return;
 
+        if (root_ == nullptr) {
+            root_ = new Node_GX(key);
+            ++nodes_;
+        }
+
+        Node_GX* cur = root_;
+        while (true) {
+            if (key < cur->key) {
+                if (cur->left != nullptr) {
+                    cur = cur->left;
+                    continue;
+                }
+                cur->left = new Node_GX(key);
+                ++nodes_;
+                insertIntoVector_GX(cur->left->contacts, c);   // leaf = 1 contact
+                ++contacts_;
+                return;
+            }
+            if (cur->key < key) {
+                if (cur->right != nullptr) {
+                    cur = cur->right;
+                    continue;
+                }
+                cur->right = new Node_GX(key);
+                ++nodes_;
+                insertIntoVector_GX(cur->right->contacts, c);
+                ++contacts_;
+                return;
+            }
+            // Same lower-cased name: keep the contact in this node, ordered
+            // by phone so the output is deterministic (A-Z ties -> phone).
+            insertIntoVector_GX(cur->contacts, c);
+            ++contacts_;
+            return;
+        }
+    }
+
+    // ---------------------------------------------------------- findByName --
+    // O(log n) average: case-insensitive exact name match. Returns the
+    // contacts stored in that node ordered by phone (empty vector if absent).
     std::vector<Contact_GX*> findByName(const std::string& name) const {
-        (void)name;
-        return {};  // TODO(Member 2): contacts ordered by phone
+        const std::string key = toLower_GX(name);
+        const Node_GX* cur = findNode_GX(key);
+        if (cur == nullptr) return std::vector<Contact_GX*>();
+        return cur->contacts;   // copy: the caller must not change our vector
     }
 
+    // -------------------------------------------------------------- remove --
+    // O(log n) average. Removes ONLY the given contact from its node's vector
+    // (identified by pointer, so same-name contacts are never confused).
+    // The BST node itself is deleted only when its vector becomes empty, and
+    // then all three classic BST cases are handled: leaf, one child,
+    // two children (successor is copied into the node, then the successor leaf
+    // is deleted - no contact pointers are moved, they are just vectors).
     bool remove(Contact_GX* c) {
-        (void)c;
-        return false;  // TODO(Member 2)
+        if (c == nullptr || root_ == nullptr) return false;
+        const std::string key = toLower_GX(c->name);
+        return removeRec_GX(root_, key, c);
     }
 
-    int size() const { return 0; }  // number of BST nodes  // TODO(Member 2)
-    void clear() {}
+    int size() const { return nodes_; }            // number of BST nodes
+    int contactCount() const { return contacts_; } // number of contacts
+    bool empty() const { return root_ == nullptr; }
+
+    // Frees every BST node (post-order). Contacts are NOT touched.
+    void clear() {
+        destroyRec_GX(root_);
+        root_ = nullptr;
+        nodes_ = 0;
+        contacts_ = 0;
+    }
+
+    // In-order dump of the whole tree (used by tests: must come out A-Z).
+    void collectAll(std::vector<Contact_GX*>& out,
+                    bool byName = false) const {
+        collectRec_GX(root_, out, byName);
+    }
 
 private:
-    // struct Node_GX {
-    //     std::string key;                      // lower-cased name
-    //     std::vector<Contact_GX*> contacts;    // non-owning
-    //     Node_GX *left, *right;
-    // };
-    // Node_GX* root_ = nullptr;
+    // One BST node: a lower-cased name key + the contacts sharing that name.
+    struct Node_GX {
+        std::string key;
+        std::vector<Contact_GX*> contacts;   // non-owning
+        Node_GX* left;
+        Node_GX* right;
+
+        explicit Node_GX(const std::string& k)
+            : key(k), contacts(), left(nullptr), right(nullptr) {}
+    };
+
+    Node_GX* root_;
+    int nodes_;      // BST nodes
+    int contacts_;   // contact pointers stored
+
+    // Keeps a node's vector ordered by phone (the list's tie-break rule), so
+    // "two contacts with the same name" always print in a stable order.
+    static void insertIntoVector_GX(std::vector<Contact_GX*>& vec, Contact_GX* c) {
+        std::vector<Contact_GX*>::iterator pos = vec.begin();
+        while (pos != vec.end() && (*pos)->phone < c->phone) ++pos;
+        vec.insert(pos, c);
+    }
+
+    const Node_GX* findNode_GX(const std::string& key) const {
+        const Node_GX* cur = root_;
+        while (cur != nullptr) {
+            if (key < cur->key) cur = cur->left;
+            else if (cur->key < key) cur = cur->right;
+            else return cur;
+        }
+        return nullptr;
+    }
+
+    // Classic BST removal with the three cases. Returns true when the contact
+    // was found (and removed from its vector).
+    bool removeRec_GX(Node_GX*& link, const std::string& key, Contact_GX* c) {
+        if (link == nullptr) return false;          // name not indexed at all
+
+        if (key < link->key) return removeRec_GX(link->left, key, c);
+        if (link->key < key) return removeRec_GX(link->right, key, c);
+
+        // Found the node holding this name: drop the contact from its vector.
+        std::vector<Contact_GX*>& vec = link->contacts;
+        std::vector<Contact_GX*>::iterator it = vec.begin();
+        while (it != vec.end() && *it != c) ++it;
+        if (it == vec.end()) return false;          // wrong pointer: not stored
+        vec.erase(it);
+        --contacts_;
+
+        if (!vec.empty()) return true;              // node still has contacts
+
+        // The vector is empty -> this BST node must go.
+        Node_GX* victim = link;
+        if (victim->left == nullptr) {
+            link = victim->right;                   // leaf (right may be null)
+        } else if (victim->right == nullptr) {
+            link = victim->left;                    // only a left child
+        } else {
+            // Two children: take the smallest node of the right subtree as the
+            // successor, move its key + contacts into this node, then delete
+            // that successor node (which has no left child -> easy case).
+            Node_GX* successor = victim->right;
+            while (successor->left != nullptr) successor = successor->left;
+            victim->key = successor->key;
+            victim->contacts.swap(successor->contacts);  // our vector is empty
+            removeMin_GX(victim->right);
+            --nodes_;               // removeMin_GX deleted the successor node
+            delete victim;
+            return true;
+        }
+        delete victim;              // first two cases
+        --nodes_;
+        return true;
+    }
+
+    // Deletes the minimum node of a subtree (successor helper). Assumes the
+    // subtree is not empty. Frees that BST node only.
+    void removeMin_GX(Node_GX*& link) {
+        if (link == nullptr) return;
+        if (link->left != nullptr) {
+            removeMin_GX(link->left);
+            return;
+        }
+        Node_GX* victim = link;
+        link = victim->right;       // successor has no left child by definition
+        delete victim;
+    }
+
+    // Post-order free: children first, then the node. Never frees contacts.
+    static void destroyRec_GX(Node_GX* node) {
+        if (node == nullptr) return;
+        destroyRec_GX(node->left);
+        destroyRec_GX(node->right);
+        delete node;
+    }
+
+    static void collectRec_GX(const Node_GX* node, std::vector<Contact_GX*>& out,
+                              bool byName) {
+        if (node == nullptr) return;
+        collectRec_GX(node->left, out, byName);
+        for (std::vector<Contact_GX*>::size_type i = 0; i < node->contacts.size(); ++i) {
+            out.push_back(node->contacts[i]);
+        }
+        collectRec_GX(node->right, out, byName);
+        (void)byName;   // in-order on lower-cased keys is already A-Z
+    }
 };
 
 // ============================================================================
@@ -781,13 +977,16 @@ static int readInt_GX() {
     return value;
 }
 
+// The guard lets the unit-test files #include this .cpp without clashing with
+// their own main(): test builds pass -DGX_NO_APP_MAIN. The submission build
+// (plain "g++ ContactManager_GX.cpp") needs no flags and gets main() as usual.
+#ifndef GX_NO_APP_MAIN
 int main() {
 #if defined(GX_STUB_M2_HASH) || defined(GX_STUB_M2_BST) || \
     defined(GX_STUB_M4_TRIE) || defined(GX_STUB_M3_MANAGER) || \
     defined(GX_STUB_M4_MENU)
     std::cout << "*** INTEGRATION BUILD: unfinished sections are still stubs ***\n";
-    std::cout << "*** TODO owner map: M2 = HashTable/BST, M3 = ContactManager,"
-                 " M4 = Trie/menu ***\n\n";
+    std::cout << "*** TODO owner map: M3 = ContactManager, M4 = Trie/menu ***\n\n";
 #endif
 
     ContactManager_GX manager;
@@ -818,3 +1017,4 @@ int main() {
     manager.saveToFile("contacts.txt");
     return 0;
 }
+#endif  // GX_NO_APP_MAIN

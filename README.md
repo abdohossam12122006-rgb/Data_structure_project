@@ -18,7 +18,10 @@ member1/
   tests/test_member1.cpp  <- 210-assertion unit test main (not submitted)
   report_section.md       <- Member 1's part of the report
   INTEGRATION.md          <- merge order, contract notes, demo Q&A
-Makefile                  <- make test | make san | make demo | make all
+member2/
+  tests/test_member2.cpp  <- 101-assertion unit test main for hash + BST (not submitted)
+  report_section.md       <- Member 2's part of the report
+Makefile                  <- make app | test2 | san2 | test | san | demo
 ```
 
 Quick start:
@@ -26,6 +29,8 @@ Quick start:
 ```bash
 make app     # build + run the merged ContactManager_GX.cpp
 make app-san # same file under AddressSanitizer / UBSan / LeakSanitizer
+make test2   # Member 2 unit tests (hash + BST), zero warnings
+make san2    # Member 2 tests under ASan / UBSan / LeakSanitizer
 make test    # Member 1 unit tests (zero warnings)
 make san     # Member 1 tests + demo under ASan / UBSan / LeakSanitizer
 make demo    # prints sample A-Z list + recently viewed output
@@ -40,12 +45,13 @@ Everything is merged into `ContactManager_GX.cpp`, split into 8 marked sections:
 | 1 | `Contact_GX` + shared helpers | Member 1 | done |
 | 2 | `DoublyLinkedList_GX` | Member 1 | done |
 | 3 | `RecentlyViewed_GX` (bonus) | Member 1 | done |
-| 4 | `HashTable_GX` | Member 2 | stub + TODOs |
-| 5 | `BST_GX` | Member 2 | stub + TODOs |
+| 4 | `HashTable_GX` | Member 2 | ✅ done |
+| 5 | `BST_GX` | Member 2 | ✅ done |
 | 6 | `Trie_GX` (bonus) | Member 4 | stub + TODOs |
 | 7 | `ContactManager_GX` | Member 3 | stub + TODOs |
 | 8 | `main()` + menu | Member 4 | placeholder + TODOs |
 
+Remaining stubs: `GX_STUB_M4_TRIE`, `GX_STUB_M3_MANAGER`, `GX_STUB_M4_MENU`.
 Each unfinished section has a `#define GX_STUB_... 1` line. **Delete that line
 when your section is done** — while any is defined the program prints an
 "INTEGRATION BUILD" banner at startup, so nobody can submit a half-finished file
@@ -59,10 +65,10 @@ in parallel.
 |---|---|---|
 | **Member 1** | `Contact_GX`, `DoublyLinkedList_GX`, ownership, warnings, report (§2, §3, §4 of the report), integration | ✅ **done** — code, tests, demo, report section, integration guide |
 | Member 1 | Merged single `.cpp` (sections 1–3 done, 4–8 stubbed for the team) | ✅ **done** in `ContactManager_GX.cpp` |
-| Member 1 | `ID1_ID2_ID3_ID4.zip` packaging | ⏳ after sections 4–8 are finished |
-| Member 2 | `HashTable_GX`, `BST_GX` | ⏳ not started in this repo |
+| **Member 2** | `HashTable_GX`, `BST_GX` + unit tests + report section | ✅ **done** — `member2/tests/test_member2.cpp`, `member2/report_section.md` (101 checks green, ASan clean) |
 | Member 3 | `ContactManager_GX`, save/load, undo | ⏳ not started in this repo |
 | Member 4 | `Trie_GX`, menu in `main()` | ⏳ not started in this repo |
+| Member 1 | `ID1_ID2_ID3_ID4.zip` packaging | ⏳ after sections 6–8 are finished |
 
 ## Contract everyone codes against (do not change silently)
 

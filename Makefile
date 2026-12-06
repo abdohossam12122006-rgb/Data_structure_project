@@ -4,7 +4,7 @@ SANFLAGS ?= -fsanitize=address,undefined -fno-omit-frame-pointer
 
 BUILD := build
 
-.PHONY: all test demo san app app-san clean
+.PHONY: all test test2 san san2 demo app app-san clean
 
 all: test
 
@@ -39,6 +39,21 @@ app: $(BUILD)/ContactManager
 
 app-san: $(BUILD)/ContactManager_san
 	printf '0\n' | ./$(BUILD)/ContactManager_san
+
+# Member 2's unit tests (compiles the merged file, renames its main() away).
+$(BUILD)/test_member2: member2/tests/test_member2.cpp ContactManager_GX.cpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXFLAGS) -DGX_NO_APP_MAIN $< -o $@
+
+$(BUILD)/test_member2_san: member2/tests/test_member2.cpp ContactManager_GX.cpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXFLAGS) $(SANFLAGS) -DGX_NO_APP_MAIN $< -o $@
+
+test2: $(BUILD)/test_member2
+	./$(BUILD)/test_member2
+
+san2: $(BUILD)/test_member2_san
+	./$(BUILD)/test_member2_san
 
 # Unit tests, normal build.
 test: $(BUILD)/test_member1
